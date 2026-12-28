@@ -34,6 +34,7 @@ button.secondary,.chips button,.quick button{background:var(--card);color:var(--
 .tab.add,.tab.add.active{width:64px;height:64px;justify-self:center;justify-content:center;margin-top:-34px;border-radius:50%;background:var(--navy);color:#fff;border:5px solid var(--bg)}.tab.add span{font-size:30px;line-height:1}
 #toast{display:none;position:fixed;z-index:10;bottom:105px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;background:var(--navy);color:#fff;padding:11px 16px;border-radius:14px}
 @media print{.nav,.top,button{display:none!important}.tab-panel:not(#settlement){display:none!important}#settlement{display:block!important}.hero{color:#000;background:#fff;box-shadow:none}.hero p,.stat span{color:#333}}
+summary{cursor:pointer;font-weight:700;color:var(--accent);padding:8px 0}details[open] summary{margin-bottom:12px}#toast button{margin-left:12px;padding:6px 12px;background:#fff;color:var(--navy)}
 </style>
 </head>
 <body>
@@ -72,7 +73,6 @@ button.secondary,.chips button,.quick button{background:var(--card);color:var(--
       <div class="layout">
         <div class="card">
           <h3>✦ &nbsp;Registrar un gasto</h3>
-          <div class="field"><label>Tipo de gasto</label><select id="expenseType"><option value="shared">Compartido</option><option value="individual">Individual</option></select></div>
           <div class="field"><label>¿Dónde gastaron?</label><div class="quick" id="categories">
             <button type="button" data-cat="gas" aria-pressed="false"><span>⛽</span>Gasolinera</button>
             <button type="button" data-cat="food" aria-pressed="false"><span>🍽️</span>Restaurante</button>
@@ -84,7 +84,8 @@ button.secondary,.chips button,.quick button{background:var(--card);color:var(--
             <button type="button" data-amount="10">$10</button><button type="button" data-amount="20">$20</button><button type="button" data-amount="30">$30</button><button type="button" data-amount="50">$50</button><button type="button" data-amount="">Otro monto</button>
           </div></div>
           <div class="field" id="amountField"><label for="amount">Importe total ($)</label><input id="amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00"></div>
-          <div class="field"><label>¿Quién pagó?</label><div class="chips" id="payerChips"></div><select id="payer" class="hidden"></select></div>
+          <details id="more" class="field"><summary>Más opciones</summary>
+<div class="field"><label>Tipo de gasto</label><select id="expenseType"><option value="shared">Compartido</option><option value="individual">Individual</option></select></div>
           <div class="field"><label for="description">Detalle (opcional)</label><input id="description" autocomplete="off" placeholder="Ej. golosinas para el camino"></div>
           <div id="sharedOptions">
             <div class="field"><label>¿Entre quiénes se divide?</label><div id="participantsChecks" class="checkgrid"></div><p class="hint">Selecciona solo a quienes corresponde pagar este gasto.</p></div>
@@ -95,7 +96,9 @@ button.secondary,.chips button,.quick button{background:var(--card);color:var(--
             <div class="field"><label>¿Quién consumió?</label><select id="consumer"></select></div>
           </div>
           <div class="field"><label>Foto del ticket (opcional)</label><input id="receipt" type="file" accept="image/*"><p class="hint">La imagen se guarda junto al gasto en este navegador.</p></div>
-          <button id="addExpense" style="width:100%">＋ Agregar gasto</button>
+          </details>
+<div class="field"><label>¿Quién pagó? Al tocar su nombre se guarda</label><div class="chips" id="payerChips"></div><select id="payer" class="hidden"></select></div>
+          
         </div>
         <div class="card"><h3>Gastos registrados <span class="pill" id="expenseCount">0</span></h3><div id="expenseList" class="expense-list"></div></div>
       </div>
@@ -141,7 +144,8 @@ function load(){try{return {...defaultState,...JSON.parse(localStorage.getItem(K
 function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
 function money(n){return '$'+Number(n||0).toFixed(2)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function toast(msg){let t=document.getElementById('toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',2500)}
+let toastTimer;
+function toast(msg,undo){const t=document.getElementById('toast');clearTimeout(toastTimer);t.textContent=msg;if(undo){const b=document.createElement('button');b.textContent='Deshacer';b.onclick=()=>{t.style.display='none';undo()};t.appendChild(b)}t.style.display='block';toastTimer=setTimeout(()=>t.style.display='none',undo?6000:2500)}
 function balances(){
  const b=Object.fromEntries(state.people.map(p=>[p,{paid:0,owed:0,net:0}]));
  state.expenses.forEach(e=>{if(b[e.payer])b[e.payer].paid+=e.amount;e.shares.forEach(s=>{if(b[s.person])b[s.person].owed+=s.amount})});
@@ -152,7 +156,7 @@ function populateSelect(id,selected){let el=document.getElementById(id);el.inner
 const CATS={gas:{icon:'⛽',place:'Gasolinera',desc:'Gasolina'},food:{icon:'🍽️',place:'Restaurante',desc:'Comida'},market:{icon:'🛒',place:'Súper',desc:'Compras'},other:{icon:'✏️'}};
 let category='',lastTransfers=[];
 function pressed(selector,test){document.querySelectorAll(selector).forEach(x=>x.setAttribute('aria-pressed',test(x)))}
-function renderPayerChips(){const sel=document.getElementById('payer');document.getElementById('payerChips').innerHTML=state.people.map(p=>`<button type="button" data-payer="${esc(p)}" aria-pressed="${p===sel.value}">${esc(p)}</button>`).join('')}
+function renderPayerChips(){const sel=document.getElementById('payer');document.getElementById('payerChips').innerHTML=state.people.map(p=>`<button type="button" data-payer="${esc(p)}" >${esc(p)}</button>`).join('')}
 function setCategory(c){
  category=c;document.getElementById('amount').value='';
  pressed('#categories button',x=>x.dataset.cat===c);pressed('#gasAmounts button',()=>false);
@@ -161,7 +165,7 @@ function setCategory(c){
  document.getElementById('amountField').classList.toggle('hidden',c==='gas');
 }
 function selectedPeople(){return [...document.querySelectorAll('#participantsChecks input:checked')].map(x=>x.value)}
-function renderChecks(){let old=selectedPeople();let selected=old.length?old:state.people;document.getElementById('participantsChecks').innerHTML=state.people.map(p=>`<label class="check"><input type="checkbox" value="${esc(p)}" ${selected.includes(p)?'checked':''}> ${esc(p)}</label>`).join('');renderCustom()}
+function renderChecks(){const off=[...document.querySelectorAll('#participantsChecks input:not(:checked)')].map(x=>x.value);let selected=state.people.filter(p=>!off.includes(p));document.getElementById('participantsChecks').innerHTML=state.people.map(p=>`<label class="check"><input type="checkbox" value="${esc(p)}" ${selected.includes(p)?'checked':''}> ${esc(p)}</label>`).join('');renderCustom()}
 function renderCustom(){let chosen=selectedPeople();let wrap=document.getElementById('customInputs');wrap.innerHTML=chosen.map(p=>`<div class="row" style="margin:7px 0"><span>${esc(p)}</span><input type="number" min="0" step=".01" data-person="${esc(p)}" placeholder="0.00" style="max-width:140px"></div>`).join('');document.getElementById('customHint').textContent='La suma de estas cantidades debe coincidir con el importe total.'}
 function render(){
  document.getElementById('heroTrip').textContent=state.trip||'Tu próxima salida';showToday();
@@ -214,7 +218,8 @@ function clearExpenseForm(){
  document.querySelectorAll('#participantsChecks input').forEach((x,i)=>x.checked=true);
  renderCustom();
 }
-document.getElementById('addExpense').addEventListener('click',async()=>{
+let saving=false;
+async function addExpense(){
  let type=document.getElementById('expenseType').value,place=category==='other'?document.getElementById('place').value.trim():(CATS[category]?.place||''),description=document.getElementById('description').value.trim()||(category==='other'?place:CATS[category]?.desc),amount=Math.round(Number(document.getElementById('amount').value)*100)/100,payer=document.getElementById('payer').value;
  if(!state.people.length)return toast('Primero agrega participantes en Personas.');
  if(!category)return toast('Elige dónde gastaron.');
@@ -227,15 +232,17 @@ document.getElementById('addExpense').addEventListener('click',async()=>{
   else{shares=chosen.map(p=>({person:p,amount:Math.round(Number(document.querySelector(`[data-person="${CSS.escape(p)}"]`)?.value||0)*100)/100}));let sum=shares.reduce((s,x)=>s+x.amount,0);if(Math.round(sum*100)!==Math.round(amount*100))return toast('Las cantidades personalizadas deben sumar el total exacto.')}
  }else{shares=[{person:document.getElementById('consumer').value,amount}]}
  let receipt=null,file=document.getElementById('receipt').files[0];if(file){try{receipt=await compressImage(file)}catch{return toast('No se pudo leer la foto del ticket.')}}
- state.expenses.push({id:Date.now(),type,category,place,description,amount,payer,shares,receipt,created:new Date().toISOString()});save();
- clearExpenseForm();toast('Gasto agregado. Formulario listo para el siguiente.');
-});
+ const id=Date.now();
+ state.expenses.push({id,type,category,place,description,amount,payer,shares,receipt,created:new Date().toISOString()});save();
+ clearExpenseForm();document.getElementById('more').open=false;
+ toast(`Guardado: ${money(amount)}, pagó ${payer}`,()=>{state.expenses=state.expenses.filter(e=>e.id!==id);save();toast('Gasto deshecho.')});
+}
 document.getElementById('saveTrip').addEventListener('click',()=>{state.trip=document.getElementById('tripName').value.trim()||'Trip sin nombre';save();toast('Datos del Trip guardados.')});
 document.getElementById('exportData').addEventListener('click',()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='appaylater-respaldo.json';a.click();URL.revokeObjectURL(a.href)});
 document.getElementById('resetData').addEventListener('click',e=>{if(!confirmTap(e.currentTarget,'Toca otra vez para borrar todo'))return;state={...defaultState,people:[],expenses:[],payments:[]};save();toast('Trip reiniciado.')});
 document.getElementById('categories').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setCategory(b.dataset.cat)});
 document.getElementById('gasAmounts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const custom=!b.dataset.amount,input=document.getElementById('amount');input.value=b.dataset.amount;pressed('#gasAmounts button',x=>x===b);document.getElementById('amountField').classList.toggle('hidden',!custom);if(custom)input.focus()});
-document.getElementById('payerChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;document.getElementById('payer').value=b.dataset.payer;renderPayerChips()});
+document.getElementById('payerChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;document.getElementById('payer').value=b.dataset.payer;if(saving)return;saving=true;addExpense().finally(()=>saving=false)});
 function showToday(){document.getElementById('heroDate').textContent=new Date().toLocaleDateString('es-SV',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}
 document.addEventListener('visibilitychange',showToday);setInterval(showToday,60000);
 function buildTicket(state,transfers,date){
@@ -285,8 +292,7 @@ document.getElementById('shareWhatsApp').addEventListener('click',async()=>{
  toast('PDF descargado. Adjúntalo en WhatsApp.');
 });
 render();
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
-</body>
-</html>
 </body>
 </html>
